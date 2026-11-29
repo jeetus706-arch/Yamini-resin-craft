@@ -1,0 +1,279 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email_verified == true &&
+             'email' in request.auth.token &&
+             request.auth.token.email == 'jeetus706@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/store_settings/config) &&
+        get(/databases/$(database)/documents/store_settings/config).data.ownerUid == request.auth.uid
+      );
+    }
+
+    // --- Validation Helpers ---
+    function isValidStoreSettings(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.shopName is string && data.shopName.size() >= 2 && data.shopName.size() <= 60 &&
+             data.sellerPayeeName is string && data.sellerPayeeName.size() >= 2 && data.sellerPayeeName.size() <= 60 &&
+             (!('sellerUpiId' in data) || (data.sellerUpiId is string && data.sellerUpiId.size() <= 80)) &&
+             (!('sellerUpiNumber' in data) || (data.sellerUpiNumber is string && data.sellerUpiNumber.size() <= 20)) &&
+             (!('sellerPhone' in data) || (data.sellerPhone is string && data.sellerPhone.size() <= 20)) &&
+             (!('sellerCity' in data) || (data.sellerCity is string && data.sellerCity.size() <= 60)) &&
+             (!('shopTagline' in data) || (data.shopTagline is string && data.shopTagline.size() <= 140)) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 20)) &&
+             (!('addressLine' in data) || (data.addressLine is string && data.addressLine.size() <= 200)) &&
+             (!('city' in data) || (data.city is string && data.city.size() <= 60)) &&
+             (!('state' in data) || (data.state is string && data.state.size() <= 60)) &&
+             (!('pincode' in data) || (data.pincode is string && data.pincode.size() <= 12)) &&
+             (!('buyerUpiId' in data) || (data.buyerUpiId is string && data.buyerUpiId.size() <= 80)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProduct(data) {
+      return data.sellerUid is string && data.sellerUid.size() >= 1 && data.sellerUid.size() <= 128 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 40 &&
+             (data.priceInr is int || data.priceInr is float) && data.priceInr > 0 && data.priceInr <= 500000 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 1500)) &&
+             (!('dimensions' in data) || (data.dimensions is string && data.dimensions.size() <= 80)) &&
+             (!('resinType' in data) || (data.resinType is string && data.resinType.size() <= 80)) &&
+             (!('colors' in data) || (data.colors is string && data.colors.size() <= 120)) &&
+             (!('weight' in data) || (data.weight is string && data.weight.size() <= 40)) &&
+             (!('makingTime' in data) || (data.makingTime is string && data.makingTime.size() <= 60)) &&
+             (!('careInstructions' in data) || (data.careInstructions is string && data.careInstructions.size() <= 400)) &&
+             data.stock is int && data.stock >= 0 && data.stock <= 10000 &&
+             data.available is bool &&
+             data.customizable is bool &&
+             data.photos is list && data.photos.size() <= 3 &&
+             (data.photos.size() == 0 || (data.photos[0] is string && data.photos[0].size() <= 180000)) &&
+             (data.photos.size() < 2 || (data.photos[1] is string && data.photos[1].size() <= 180000)) &&
+             (data.photos.size() < 3 || (data.photos[2] is string && data.photos[2].size() <= 180000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOrder(data) {
+      return data.buyerUid is string && data.buyerUid.size() >= 1 && data.buyerUid.size() <= 128 &&
+             data.sellerUid is string && data.sellerUid.size() <= 128 &&
+             data.productId is string && isValidId(data.productId) &&
+             data.productTitle is string && data.productTitle.size() >= 1 && data.productTitle.size() <= 120 &&
+             (!('productPhoto' in data) || (data.productPhoto is string && data.productPhoto.size() <= 180000)) &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 50 &&
+             (data.unitPriceInr is int || data.unitPriceInr is float) && data.unitPriceInr > 0 && data.unitPriceInr <= 500000 &&
+             (data.totalAmountInr is int || data.totalAmountInr is float) && data.totalAmountInr > 0 && data.totalAmountInr <= 25000000 &&
+             (!('customNote' in data) || (data.customNote is string && data.customNote.size() <= 300)) &&
+             data.buyerName is string && data.buyerName.size() >= 2 && data.buyerName.size() <= 80 &&
+             data.buyerPhone is string && data.buyerPhone.size() >= 7 && data.buyerPhone.size() <= 20 &&
+             data.buyerAddress is string && data.buyerAddress.size() >= 5 && data.buyerAddress.size() <= 300 &&
+             (!('buyerUpiId' in data) || (data.buyerUpiId is string && data.buyerUpiId.size() <= 80)) &&
+             (!('sellerUpiId' in data) || (data.sellerUpiId is string && data.sellerUpiId.size() <= 80)) &&
+             (!('sellerUpiNumber' in data) || (data.sellerUpiNumber is string && data.sellerUpiNumber.size() <= 20)) &&
+             data.paymentMethod in ['UPI', 'COD'] &&
+             data.paymentStatus in ['PENDING', 'PAID_REPORTED', 'VERIFIED', 'FAILED'] &&
+             (!('upiTransactionRef' in data) || (data.upiTransactionRef is string && data.upiTransactionRef.size() <= 80)) &&
+             data.status in ['PENDING', 'CONFIRMED', 'CRAFTING', 'SHIPPED', 'DELIVERED', 'CANCELLED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Store Settings (Single doc "config": public merchant UPI info for signed-in buyers)
+    match /store_settings/{configId} {
+      allow get: if isSignedIn() && configId == 'config';
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       configId == 'config' &&
+                       isValidStoreSettings(incoming()) &&
+                       (incoming().ownerUid == request.auth.uid || isBootstrapAdmin()) &&
+                       incoming().keys().hasAll(['ownerUid', 'shopName', 'sellerPayeeName', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'ownerUid', 'shopName', 'sellerPayeeName', 'sellerUpiId',
+                         'sellerUpiNumber', 'sellerPhone', 'sellerCity', 'shopTagline', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       configId == 'config' &&
+                       isValidStoreSettings(incoming()) &&
+                       isAdmin() &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'shopName', 'sellerPayeeName', 'sellerUpiId', 'sellerUpiNumber',
+                         'sellerPhone', 'sellerCity', 'shopTagline', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+
+    // 2. Private User/Buyer Profiles (PII Strictly Isolated to Owner)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'fullName', 'email', 'phone', 'addressLine',
+                         'city', 'state', 'pincode', 'buyerUpiId', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'fullName', 'email', 'phone', 'addressLine',
+                         'city', 'state', 'pincode', 'buyerUpiId', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // 3. Resin Products Catalog
+    match /products/{productId} {
+      allow get: if isSignedIn() && isValidId(productId);
+      allow list: if isSignedIn() && (
+        resource.data.available == true ||
+        resource.data.sellerUid == request.auth.uid ||
+        isBootstrapAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(productId) &&
+                       isValidProduct(incoming()) &&
+                       isAdmin() &&
+                       incoming().sellerUid == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'sellerUid', 'title', 'category', 'priceInr', 'stock',
+                         'available', 'customizable', 'photos', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'sellerUid', 'title', 'category', 'priceInr', 'description',
+                         'dimensions', 'resinType', 'colors', 'weight', 'makingTime',
+                         'careInstructions', 'stock', 'available', 'customizable',
+                         'photos', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidId(productId) &&
+                       isValidProduct(incoming()) &&
+                       isAdmin() &&
+                       (existing().sellerUid == request.auth.uid || isBootstrapAdmin()) &&
+                       incoming().sellerUid == existing().sellerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'category', 'priceInr', 'description',
+                         'dimensions', 'resinType', 'colors', 'weight', 'makingTime',
+                         'careInstructions', 'stock', 'available', 'customizable',
+                         'photos', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() &&
+                       isValidId(productId) &&
+                       isAdmin() &&
+                       (existing().sellerUid == request.auth.uid || isBootstrapAdmin());
+    }
+
+    // 4. Orders (PII Isolated to Buyer & Seller)
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (
+        resource.data.buyerUid == request.auth.uid ||
+        resource.data.sellerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.buyerUid == request.auth.uid ||
+        resource.data.sellerUid == request.auth.uid ||
+        isBootstrapAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       incoming().buyerUid == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().paymentStatus in ['PENDING', 'PAID_REPORTED'] &&
+                       exists(/databases/$(database)/documents/products/$(incoming().productId)) &&
+                       incoming().keys().hasAll([
+                         'buyerUid', 'sellerUid', 'productId', 'productTitle',
+                         'quantity', 'unitPriceInr', 'totalAmountInr',
+                         'buyerName', 'buyerPhone', 'buyerAddress',
+                         'paymentMethod', 'paymentStatus', 'status',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'buyerUid', 'sellerUid', 'productId', 'productTitle', 'productPhoto',
+                         'quantity', 'unitPriceInr', 'totalAmountInr', 'customNote',
+                         'buyerName', 'buyerPhone', 'buyerAddress', 'buyerUpiId',
+                         'sellerUpiId', 'sellerUpiNumber', 'paymentMethod', 'paymentStatus',
+                         'upiTransactionRef', 'status', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       incoming().buyerUid == existing().buyerUid &&
+                       incoming().sellerUid == existing().sellerUid &&
+                       incoming().productId == existing().productId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentStatus', 'updatedAt'])) ||
+                         (existing().buyerUid == request.auth.uid &&
+                          existing().status != 'DELIVERED' &&
+                          existing().status != 'CANCELLED' && (
+                            (incoming().diff(existing()).affectedKeys().hasOnly(['buyerUpiId', 'upiTransactionRef', 'paymentStatus', 'updatedAt']) &&
+                             incoming().paymentStatus in ['PENDING', 'PAID_REPORTED']) ||
+                            (existing().status == 'PENDING' &&
+                             incoming().status == 'CANCELLED' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                          ))
+                       );
+
+      allow delete: if false;
+    }
+  }
+}

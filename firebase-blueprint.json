@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Seller shop identity and UPI payment configuration for receiving buyer payments",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "Firebase Auth UID of the shop owner/seller" },
+        "shopName": { "type": "string", "description": "Display name of the resin craft studio" },
+        "sellerPayeeName": { "type": "string", "description": "Payee/Merchant name shown in UPI apps" },
+        "sellerUpiId": { "type": "string", "description": "Seller VPA UPI ID (e.g. name@okicici)" },
+        "sellerUpiNumber": { "type": "string", "description": "Seller 10-digit UPI mobile/number" },
+        "sellerPhone": { "type": "string", "description": "Seller contact phone number" },
+        "sellerCity": { "type": "string", "description": "Studio city/location" },
+        "shopTagline": { "type": "string", "description": "Short studio tagline" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["ownerUid", "shopName", "sellerPayeeName", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Buyer account details including full name, phone, delivery address, and optional UPI ID",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID" },
+        "fullName": { "type": "string", "description": "Buyer full name" },
+        "email": { "type": "string", "description": "Buyer Google email" },
+        "phone": { "type": "string", "description": "Buyer contact phone number" },
+        "addressLine": { "type": "string", "description": "House/Street/Landmark delivery address" },
+        "city": { "type": "string", "description": "Delivery city" },
+        "state": { "type": "string", "description": "Delivery state" },
+        "pincode": { "type": "string", "description": "6-digit postal pincode" },
+        "buyerUpiId": { "type": "string", "description": "Buyer's preferred UPI ID for online payments" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "fullName", "createdAt", "updatedAt"]
+    },
+    "ResinProduct": {
+      "title": "ResinProduct",
+      "description": "Handcrafted resin product with photos, full specifications, and INR pricing",
+      "type": "object",
+      "properties": {
+        "sellerUid": { "type": "string", "description": "Seller Firebase Auth UID" },
+        "title": { "type": "string", "description": "Product name" },
+        "category": { "type": "string", "description": "Product category (Coasters, Trays, Wall Art, Jewelry, Keychains, Clocks, Home Decor, Custom Gift)" },
+        "priceInr": { "type": "number", "description": "Product price in INR" },
+        "description": { "type": "string", "description": "Detailed product description" },
+        "dimensions": { "type": "string", "description": "Dimensions/size specifications" },
+        "resinType": { "type": "string", "description": "Resin grade and finish (e.g. UV Crystal Epoxy, High-Gloss)" },
+        "colors": { "type": "string", "description": "Color palette and inclusions (gold leaf, dried flowers, etc.)" },
+        "weight": { "type": "string", "description": "Approximate item weight" },
+        "makingTime": { "type": "string", "description": "Curing and crafting lead time" },
+        "careInstructions": { "type": "string", "description": "Care and cleaning guide" },
+        "stock": { "type": "integer", "description": "Available quantity in stock" },
+        "available": { "type": "boolean", "description": "Whether product is listed as active in storefront" },
+        "customizable": { "type": "boolean", "description": "Whether buyers can request custom colors or text" },
+        "photos": { "type": "array", "description": "Up to 3 product photos (drawable key, URL, or compressed JPEG base64 data URI)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["sellerUid", "title", "category", "priceInr", "stock", "available", "customizable", "photos", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Buyer order containing delivery details, product snapshot, and UPI/COD payment status",
+      "type": "object",
+      "properties": {
+        "buyerUid": { "type": "string", "description": "Buyer Firebase Auth UID" },
+        "sellerUid": { "type": "string", "description": "Seller Firebase Auth UID" },
+        "productId": { "type": "string", "description": "Referenced ResinProduct document ID" },
+        "productTitle": { "type": "string", "description": "Snapshot of ordered product title" },
+        "productPhoto": { "type": "string", "description": "Snapshot of primary product photo" },
+        "quantity": { "type": "integer", "description": "Ordered quantity" },
+        "unitPriceInr": { "type": "number", "description": "Unit price in INR" },
+        "totalAmountInr": { "type": "number", "description": "Total order amount in INR" },
+        "customNote": { "type": "string", "description": "Optional customization note from buyer" },
+        "buyerName": { "type": "string", "description": "Recipient full name" },
+        "buyerPhone": { "type": "string", "description": "Recipient contact phone number" },
+        "buyerAddress": { "type": "string", "description": "Full delivery address" },
+        "buyerUpiId": { "type": "string", "description": "Buyer UPI ID used for payment" },
+        "sellerUpiId": { "type": "string", "description": "Seller UPI ID that received payment" },
+        "sellerUpiNumber": { "type": "string", "description": "Seller UPI number" },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "COD"], "description": "Selected payment mode" },
+        "paymentStatus": { "type": "string", "enum": ["PENDING", "PAID_REPORTED", "VERIFIED", "FAILED"], "description": "Payment verification status" },
+        "upiTransactionRef": { "type": "string", "description": "UPI Transaction ID or 12-digit UTR reference" },
+        "status": { "type": "string", "enum": ["PENDING", "CONFIRMED", "CRAFTING", "SHIPPED", "DELIVERED", "CANCELLED"], "description": "Fulfillment order status" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["buyerUid", "sellerUid", "productId", "productTitle", "quantity", "unitPriceInr", "totalAmountInr", "buyerName", "buyerPhone", "buyerAddress", "paymentMethod", "paymentStatus", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/store_settings/{configId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Shop identity and seller UPI payment details"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private buyer profile with name, contact number, delivery address, and buyer UPI ID"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/ResinProduct" },
+      "description": "Resin products catalog managed by the seller"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Orders placed by buyers with delivery details and UPI payment tracking"
+    }
+  }
+}

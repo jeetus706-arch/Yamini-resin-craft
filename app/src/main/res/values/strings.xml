@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">ResinCraft</string>
+    <string name="tagline">Handcrafted Ocean &amp; Geode Resin Art</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="buyer_mode">Buyer Store</string>
+    <string name="seller_mode">Seller Studio</string>
+</resources>

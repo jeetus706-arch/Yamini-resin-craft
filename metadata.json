@@ -1,0 +1,6 @@
+{
+  "name": "ResinCraft",
+  "description": "Handcrafted resin art storefront with seller catalog management, product photos & specs, buyer profiles, and direct UPI payments.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
